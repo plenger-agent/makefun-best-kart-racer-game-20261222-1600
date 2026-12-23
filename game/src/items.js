@@ -1,11 +1,7 @@
 // items.js — twelve pickups and their roulette; odds lean on race
-// position, and every item works in rival hands too.
-
 import { clampTo, foldAngle } from './tracks.js';
 import { emitSparks } from './racers.js';
 import { sounds } from './audio.js';
-
-// front/back are draw weights at the head and tail of the field.
 export const CATALOG = [
   { id: 'turbo',     title: 'Turbo Can',     tint: '#ff9a3e', blurb: 'Instant boost burn',       front: 3, back: 3 },
   { id: 'coconut',   title: 'Coconut Bomb',  tint: '#8a5a33', blurb: 'Lobbed blast, spins karts', front: 1, back: 3 },
@@ -20,11 +16,9 @@ export const CATALOG = [
   { id: 'oil',       title: 'Oil Slick',     tint: '#3a3f66', blurb: 'Wide spin-out puddle',      front: 4, back: 1 },
   { id: 'crown',     title: 'Crown Steal',   tint: '#ffb02e', blurb: 'Steal the leader’s item',   front: 0, back: 3 },
 ];
-
 export const catalogEntry = (id) => CATALOG.find((entry) => entry.id === id);
-
 function rollItem(kart) {
-  const tailness = clampTo((kart.place - 1) / 7, 0, 1); // 0 leading, 1 last
+  const tailness = clampTo((kart.place - 1) / 7, 0, 1);
   let totalWeight = 0;
   const weights = CATALOG.map((entry) => {
     const w = entry.front + (entry.back - entry.front) * tailness;
@@ -38,11 +32,6 @@ function rollItem(kart) {
   }
   return 'turbo';
 }
-
-/**
- * Land a hit on a kart. Returns true when it actually spun them.
- * Ghosts and airborne karts shrug hits off; a shield eats exactly one.
- */
 export function strikeKart(G, victim, attacker, kind) {
   if (victim.ghostFor > 0 || victim.hopFor > 0.25 || victim.spinFor > 0) return false;
   if (victim.shieldFor > 0) {
@@ -73,7 +62,6 @@ export function strikeKart(G, victim, attacker, kind) {
   }
   return true;
 }
-
 export function fireItem(G, kart) {
   if (!kart.item || kart.rouletteFor > 0 || kart.spinFor > 0) return;
   const id = kart.item;
@@ -81,7 +69,6 @@ export function fireItem(G, kart) {
   const noseX = Math.cos(kart.heading);
   const noseY = Math.sin(kart.heading);
   const mine = kart.human;
-
   switch (id) {
     case 'turbo': {
       kart.boostFor = 1.25;
@@ -207,9 +194,7 @@ export function fireItem(G, kart) {
   }
   G.lastItemUse = { id, by: kart.name, at: G.clock };
 }
-
 export function updateItems(G, dt) {
-  // Item boxes: touching one starts the roulette; boxes return after 6s.
   for (const box of G.boxes) {
     if (box.respawnIn > 0) { box.respawnIn -= dt; continue; }
     for (const kart of G.karts) {
@@ -225,7 +210,6 @@ export function updateItems(G, dt) {
       }
     }
   }
-
   for (const kart of G.karts) {
     if (kart.rouletteFor > 0) {
       kart.rouletteFor -= dt;
@@ -239,9 +223,6 @@ export function updateItems(G, dt) {
         if (kart.human) sounds.itemLocked();
       }
     }
-
-    // Groove Magnet: a steady tug toward the nearest live groove, which
-    // then feeds the usual chain boost once the wheels find it.
     if (kart.magnetFor > 0) {
       let nearest = null;
       let nearestDistSq = 260 * 260;
@@ -261,13 +242,11 @@ export function updateItems(G, dt) {
       }
     }
   }
-
-  // Traps sitting on the tarmac.
   for (let i = G.hazards.length - 1; i >= 0; i--) {
     const trap = G.hazards[i];
     if (G.clock - trap.bornAt > 26) { G.hazards.splice(i, 1); continue; }
     for (const kart of G.karts) {
-      if (G.clock - trap.bornAt < 0.7 && kart.id === trap.owner) continue; // dropper's grace
+      if (G.clock - trap.bornAt < 0.7 && kart.id === trap.owner) continue;
       const dx = kart.x - trap.x;
       const dy = kart.y - trap.y;
       if (dx * dx + dy * dy < (trap.radius + 15) ** 2) {
@@ -278,8 +257,6 @@ export function updateItems(G, dt) {
       }
     }
   }
-
-  // Projectiles: lobbed coconuts and homing rockets.
   for (let i = G.projectiles.length - 1; i >= 0; i--) {
     const shot = G.projectiles[i];
     shot.fuseFor -= dt;
@@ -299,7 +276,6 @@ export function updateItems(G, dt) {
     }
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;
-
     let detonated = shot.fuseFor <= 0;
     if (!detonated) {
       for (const kart of G.karts) {

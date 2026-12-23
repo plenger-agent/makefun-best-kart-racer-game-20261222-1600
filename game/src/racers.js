@@ -1,12 +1,6 @@
 // racers.js — eight drivers, kart handling, rival brains, grooves:
-// drifting paints a glowing line; riding any line boosts and grows
-// the chain, riding a rival's line is a steal. Rivals hunt your paint.
-
 import { clampTo, mix, foldAngle, closestSample, pointOnTrack } from './tracks.js';
 import { sounds } from './audio.js';
-
-// Roster: display name, livery + trim colours, and speed / grip / boost
-// ratings around 1.0, plus a `craft` figure for rival corner judgement.
 export const LINEUP = [
   { name: 'YOU',         livery: '#ffcf3e', trim: '#e63b2e', speed: 1.00, grip: 1.00, boost: 1.00, craft: 1.00 },
   { name: 'MIRA VOLT',   livery: '#ff2e88', trim: '#22e6ff', speed: 1.04, grip: 0.94, boost: 1.08, craft: 0.97 },
@@ -17,11 +11,8 @@ export const LINEUP = [
   { name: 'NOVA-9',      livery: '#c0c8e8', trim: '#ff2e88', speed: 1.03, grip: 0.97, boost: 1.02, craft: 0.94 },
   { name: 'DUCHESS RUE', livery: '#37b24d', trim: '#ffe066', speed: 0.99, grip: 1.04, boost: 1.06, craft: 0.91 },
 ];
-
-export const GROOVE_TTL = 6.0;               // seconds a groove stays rideable
-export const DRIFT_TIER_AT = [0.45, 1.0, 1.7]; // charge seconds: blue, orange, violet
-
-/** Place a kart on the staggered two-column grid behind the start line. */
+export const GROOVE_TTL = 6.0;
+export const DRIFT_TIER_AT = [0.45, 1.0, 1.7];
 export function spawnKart(lineupIndex, gridSlot, track) {
   const entry = LINEUP[lineupIndex];
   const row = Math.floor(gridSlot / 2);
@@ -54,8 +45,6 @@ export function spawnKart(lineupIndex, gridSlot, track) {
     lastGrooveX: null, lastGrooveY: null,
   };
 }
-
-// ---- spark particles ----
 export function emitSparks(G, x, y, opts = {}) {
   const {
     count = 6, tint = '#ffffff', velocity = 90, life = 0.6, radius = 5,
@@ -78,7 +67,6 @@ export function emitSparks(G, x, y, opts = {}) {
   }
   if (G.sparks.length > 900) G.sparks.splice(0, G.sparks.length - 900);
 }
-
 export function updateSparks(G, dt) {
   for (let i = G.sparks.length - 1; i >= 0; i--) {
     const p = G.sparks[i];
@@ -92,9 +80,6 @@ export function updateSparks(G, dt) {
     p.vy *= drag;
   }
 }
-
-// ---- grooves: paint, ride, steal ----
-/** Drop one ribbon segment behind a drifting kart. */
 export function dropGroove(G, kart) {
   const tailX = kart.x - Math.cos(kart.heading) * 16;
   const tailY = kart.y - Math.sin(kart.heading) * 16;
@@ -115,7 +100,6 @@ export function dropGroove(G, kart) {
   kart.paintedCount += 1;
   if (G.grooves.length > 1100) G.grooves.splice(0, G.grooves.length - 1100);
 }
-
 function rideGrooves(G, kart, dt) {
   kart.chainIdle += dt;
   if (kart.chainIdle > 1.1 && kart.chain > 0) {
@@ -123,9 +107,6 @@ function rideGrooves(G, kart, dt) {
     kart.chainSeen.clear();
   }
   if (kart.pace < 120 || kart.spinFor > 0) return;
-
-  // Freshest paint is likeliest under the wheels, so scan newest-first
-  // with a hard cap on how many segments one step may inspect.
   let touching = false;
   for (let i = G.grooves.length - 1, scanned = 0; i >= 0 && scanned < 420; i--, scanned++) {
     const seg = G.grooves[i];
@@ -153,36 +134,29 @@ function rideGrooves(G, kart, dt) {
       }
       emitSparks(G, kart.x, kart.y, { count: 3, tint: seg.tint, velocity: 60, life: 0.4, radius: 4, glowing: true });
     }
-    break; // a single segment per step keeps the boost topped up
+    break;
   }
   if (touching) {
     kart.grooveBoostFor = 0.35;
     kart.chainIdle = 0;
   }
 }
-
 export function cullGrooves(G) {
   while (G.grooves.length && G.clock - G.grooves[0].bornAt > G.grooves[0].ttl + 0.4) {
     G.grooves.shift();
   }
 }
-
-// ---- rival brains ----
 function driveRival(G, kart, dt) {
   const track = G.track;
   const controls = kart.controls;
   const craft = kart.stats.craft;
   const brain = kart.brain;
-
-  // Wander between lanes so the pack never runs in single file.
   brain.moodFor -= dt;
   if (brain.moodFor <= 0) {
     brain.moodFor = 1.6 + Math.random() * 2.4;
     brain.laneGoal = (Math.random() * 2 - 1) * track.definition.roadWidth * 0.3;
   }
   brain.lane = mix(brain.lane, brain.laneGoal, Math.min(1, dt * 0.8));
-
-  // Groove theft: a live rival line just ahead becomes the target lane.
   let targetLane = brain.lane;
   if (kart.pace > 170) {
     for (let i = G.grooves.length - 1, scanned = 0; i >= 0 && scanned < 300; i--, scanned++) {
@@ -198,27 +172,20 @@ function driveRival(G, kart, dt) {
       }
     }
   }
-
   const lookAhead = Math.round((120 + kart.pace * 0.55) / track.spacing);
   const aim = pointOnTrack(track, kart.seg + lookAhead, targetLane);
   const headingError = foldAngle(Math.atan2(aim.y - kart.y, aim.x - kart.x) - kart.heading);
   controls.steer = clampTo(headingError * 2.4, -1, 1);
-
-  // Corner judgement from the baked curvature a little way ahead.
   const bendAhead = Math.abs(pointOnTrack(track, kart.seg + Math.round(190 / track.spacing)).bend);
   const cornerPace = clampTo(1.12 - bendAhead * (1.55 - craft * 0.5), 0.42, 1);
   const ceiling = paceCeiling(G, kart);
   controls.gas = kart.pace < ceiling * cornerPace ? 1 : 0;
   controls.brake = kart.pace > ceiling * (cornerPace + 0.22) ? 1 : 0;
-
-  // Commit to a drift on real bends — that is what paints stealable paint.
   brain.driftRest -= dt;
   const bendSoon = pointOnTrack(track, kart.seg + Math.round(150 / track.spacing)).bend;
   controls.drift = Math.abs(bendSoon) > 0.34 && kart.pace > 250
     && brain.driftRest <= 0 && Math.abs(headingError) > 0.12;
   if (!controls.drift && kart.drifting) brain.driftRest = 1.2 + Math.random();
-
-  // Items: hold for a beat, then use whatever is in hand.
   controls.fire = false;
   if (kart.item && kart.rouletteFor <= 0) {
     brain.itemWait -= dt;
@@ -227,8 +194,6 @@ function driveRival(G, kart, dt) {
       brain.itemWait = 2.5 + Math.random() * 4;
     }
   }
-
-  // Traffic sense: veer away from a kart sitting dead ahead.
   for (const other of G.karts) {
     if (other === kart) continue;
     const dx = other.x - kart.x;
@@ -241,8 +206,6 @@ function driveRival(G, kart, dt) {
   }
   controls.steer = clampTo(controls.steer, -1, 1);
 }
-
-/** Current top speed after boosts, groove feed, status effects, banding. */
 export function paceCeiling(G, kart) {
   let ceiling = 438 * kart.stats.speed;
   if (kart.boostFor > 0) ceiling += 190 * kart.boostStrength * kart.stats.boost;
@@ -251,32 +214,24 @@ export function paceCeiling(G, kart) {
   if (kart.shrinkFor > 0) ceiling *= 0.62;
   if (kart.offRoad && kart.hopFor <= 0) ceiling *= 0.46;
   if (!kart.human && G.player) {
-    // Gentle rubber-banding keeps the race honest but winnable.
     const gapPixels = (G.player.raceDist - kart.raceDist) * G.track.spacing;
     ceiling *= clampTo(1 + gapPixels * 0.000045, 0.94, 1.09);
   }
   return ceiling;
 }
-
-// ---- one physics step ----
 export function updateKart(G, kart, dt) {
   const track = G.track;
   if (!kart.human && G.phase === 'race') driveRival(G, kart, dt);
   const controls = kart.controls;
-
   const noseX = Math.cos(kart.heading);
   const noseY = Math.sin(kart.heading);
   let forward = kart.vx * noseX + kart.vy * noseY;
   let sidewaysVelocity = -kart.vx * noseY + kart.vy * noseX;
   kart.pace = forward;
-
   for (const timer of ['boostFor', 'spinFor', 'shrinkFor', 'shieldFor', 'ghostFor', 'inkFor', 'magnetFor', 'slipFor', 'grooveBoostFor', 'hopFor']) {
     if (kart[timer] > 0) kart[timer] = Math.max(0, kart[timer] - dt);
   }
-
   const locked = G.phase !== 'race' || kart.spinFor > 0;
-
-  // Steering authority scales with speed and sharpens mid-drift.
   const steerPower = clampTo(Math.abs(forward) / 190, 0, 1) * (kart.drifting ? 1.5 : 1);
   if (!locked) {
     kart.heading += controls.steer * 2.55 * steerPower * dt
@@ -284,9 +239,6 @@ export function updateKart(G, kart, dt) {
     kart.steerShown = mix(kart.steerShown, controls.steer, Math.min(1, dt * 10));
   }
   if (kart.spinFor > 0) kart.heading += 11 * dt;
-
-  // Drift state machine: hold + steer + pace starts it; letting go (or
-  // slowing right down) cashes the charge in as a tiered mini-turbo.
   const wantsDrift = !locked && controls.drift && Math.abs(controls.steer) > 0.25
     && forward > 185 && kart.hopFor <= 0;
   if (wantsDrift && !kart.drifting) {
@@ -331,8 +283,6 @@ export function updateKart(G, kart, dt) {
       }
     }
   }
-
-  // Longitudinal forces.
   const ceiling = paceCeiling(G, kart);
   if (!locked && controls.gas > 0) {
     const thrust = 355 * (kart.boostFor > 0 ? 1.5 : 1) * (kart.grooveBoostFor > 0 ? 1.28 : 1);
@@ -342,13 +292,9 @@ export function updateKart(G, kart, dt) {
   forward -= forward * (kart.offRoad ? 0.85 : 0.22) * dt;
   if (forward > ceiling) forward = Math.max(ceiling, forward - 300 * dt);
   forward = clampTo(forward, -150, 760);
-
-  // Tyre grip bleeds off sideways slide — far less while drifting, since
-  // that slide is the whole point.
   const gripRate = (kart.drifting ? 2.1 : 8.5) * kart.stats.grip * (kart.offRoad ? 0.6 : 1);
   sidewaysVelocity *= Math.exp(-gripRate * dt);
   if (kart.drifting) sidewaysVelocity += kart.driftSide * 46 * dt;
-
   const newNoseX = Math.cos(kart.heading);
   const newNoseY = Math.sin(kart.heading);
   kart.vx = newNoseX * forward - newNoseY * sidewaysVelocity;
@@ -357,8 +303,6 @@ export function updateKart(G, kart, dt) {
   kart.y += kart.vy * dt;
   kart.wheelAngle += forward * dt * 0.09;
   kart.pace = forward;
-
-  // Where are we on the circuit? Unwrap segment jumps into race distance.
   const near = closestSample(track, kart.x, kart.y, kart.seg);
   kart.seg = near.index;
   kart.sideways = near.sideways;
@@ -368,7 +312,6 @@ export function updateKart(G, kart, dt) {
   if (segDelta < -track.sampleCount / 2) segDelta += track.sampleCount;
   kart.raceDist += segDelta;
   kart.prevSeg = near.index;
-
   const lapNow = Math.floor(kart.raceDist / track.sampleCount) + 1;
   if (lapNow > kart.lap && G.phase === 'race' && !kart.finished) {
     kart.lastLap = G.raceClock - kart.lapStartedAt;
@@ -392,10 +335,7 @@ export function updateKart(G, kart, dt) {
       if (kart.human && G.onPlayerFinish) G.onPlayerFinish();
     }
   }
-
   rideGrooves(G, kart, dt);
-
-  // Slipstream: tuck into a rival's wake, charge up, burst past.
   kart.slipCharge = Math.max(0, kart.slipCharge - dt * 0.7);
   if (forward > 240 && kart.spinFor <= 0) {
     for (const other of G.karts) {
@@ -418,8 +358,6 @@ export function updateKart(G, kart, dt) {
       }
     }
   }
-
-  // Exhaust flames while any boost is burning; dust when off the road.
   if ((kart.boostFor > 0 || kart.grooveBoostFor > 0) && Math.random() < 0.9) {
     emitSparks(G, kart.x - newNoseX * 24, kart.y - newNoseY * 24, {
       count: 2,
@@ -434,8 +372,6 @@ export function updateKart(G, kart, dt) {
     });
   }
 }
-
-/** Soft circle shove between karts; ghosted karts pass straight through. */
 export function separateKarts(G) {
   const field = G.karts;
   for (let i = 0; i < field.length; i++) {
@@ -466,8 +402,6 @@ export function separateKarts(G) {
     }
   }
 }
-
-/** Sort the field into running order and stamp each kart's place. */
 export function computeOrder(G) {
   const sorted = [...G.karts].sort((a, b) => {
     if (a.finished && b.finished) return a.finishClock - b.finishClock;

@@ -1,9 +1,6 @@
 // render.js — procedural canvas art: ground, road, props, grooves,
-// item boxes, traps, big karts; camera close behind the player.
-
 import { clampTo, FULL_TURN } from './tracks.js';
 import { drawFestivalLayer } from './festival.js';
-
 export function roundedRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -13,8 +10,6 @@ export function roundedRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
-
-/** Lighten (positive amount) or darken a #rrggbb colour. */
 export function tintShift(hex, amount) {
   const packed = parseInt(hex.slice(1), 16);
   const r = clampTo((packed >> 16) + amount, 0, 255);
@@ -22,14 +17,10 @@ export function tintShift(hex, amount) {
   const b = clampTo((packed & 255) + amount, 0, 255);
   return `rgb(${r},${g},${b})`;
 }
-
 function paintGround(ctx, G, view) {
   const def = G.track.definition;
   ctx.fillStyle = def.ground;
   ctx.fillRect(view.x, view.y, view.w, view.h);
-
-  // Checker patches keyed to world coordinates, so they stay put while
-  // the camera moves.
   const cell = 150;
   const colFrom = Math.floor(view.x / cell);
   const colTo = Math.ceil((view.x + view.w) / cell);
@@ -41,9 +32,6 @@ function paintGround(ctx, G, view) {
       if (((gx + gy) & 1) === 0) ctx.fillRect(gx * cell, gy * cell, cell, cell);
     }
   }
-
-  // Speckle: sand grains on the coast, neon reflections in the market,
-  // drifting embers on the volcano. Hashed per cell, so it never swims.
   for (let gx = colFrom; gx <= colTo; gx++) {
     for (let gy = rowFrom; gy <= rowTo; gy++) {
       let hash = (gx * 374761393 + gy * 668265263) >>> 0;
@@ -64,8 +52,6 @@ function paintGround(ctx, G, view) {
     }
   }
   ctx.globalAlpha = 1;
-
-  // A glowing moat ring far outside the circuit: sea, city dark, lava.
   const b = G.track.bounds;
   const pad = 560;
   ctx.strokeStyle = def.moat;
@@ -75,7 +61,6 @@ function paintGround(ctx, G, view) {
   ctx.stroke();
   ctx.globalAlpha = 1;
 }
-
 function paintRoad(ctx, G) {
   const { samples, sampleCount } = G.track;
   const def = G.track.definition;
@@ -88,8 +73,6 @@ function paintRoad(ctx, G) {
   };
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-
-  // Cast shadow, then kerbs (alternating via dash), then tarmac.
   ctx.save();
   ctx.translate(14, 20);
   centreline();
@@ -97,7 +80,6 @@ function paintRoad(ctx, G) {
   ctx.lineWidth = width + 26;
   ctx.stroke();
   ctx.restore();
-
   centreline();
   ctx.strokeStyle = def.kerbA;
   ctx.lineWidth = width + 24;
@@ -109,7 +91,6 @@ function paintRoad(ctx, G) {
   ctx.lineDashOffset = 23;
   ctx.stroke();
   ctx.setLineDash([]);
-
   centreline();
   ctx.strokeStyle = def.tarmac;
   ctx.lineWidth = width;
@@ -120,8 +101,6 @@ function paintRoad(ctx, G) {
   ctx.globalAlpha = 0.55;
   ctx.stroke();
   ctx.globalAlpha = 1;
-
-  // Edge lines hugging both kerbs.
   for (const side of [-1, 1]) {
     ctx.beginPath();
     for (let i = 0; i <= sampleCount; i += 3) {
@@ -138,8 +117,6 @@ function paintRoad(ctx, G) {
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
-
-  // Dashed centre line.
   centreline();
   ctx.strokeStyle = def.paintLine;
   ctx.lineWidth = 5;
@@ -148,8 +125,6 @@ function paintRoad(ctx, G) {
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
-
-  // Chequered start band.
   const start = samples[0];
   ctx.save();
   ctx.translate(start.x, start.y);
@@ -166,7 +141,6 @@ function paintRoad(ctx, G) {
   }
   ctx.restore();
 }
-
 function paintProp(ctx, def, prop, clock) {
   ctx.save();
   ctx.translate(prop.x, prop.y);
@@ -176,7 +150,6 @@ function paintProp(ctx, def, prop, clock) {
   ctx.beginPath();
   ctx.ellipse(r * 0.35, r * 0.42, r * 0.95, r * 0.5, 0, 0, FULL_TURN);
   ctx.fill();
-
   switch (prop.kind) {
     case 'palm': {
       ctx.strokeStyle = '#8a5a33';
@@ -373,12 +346,6 @@ function paintProp(ctx, def, prop, clock) {
   }
   ctx.restore();
 }
-
-/**
- * The signature visual: each groove segment is a fat glowing ribbon in
- * the painter's livery with a white-hot core, pulsing gently and
- * fading out across its six-second life.
- */
 function paintGrooves(ctx, G, view) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -389,8 +356,6 @@ function paintGrooves(ctx, G, view) {
       || seg.y < view.y - 70 || seg.y > view.y + view.h + 70) continue;
     const remaining = clampTo(1 - age / seg.ttl, 0, 1);
     const pulse = 0.85 + Math.sin(G.clock * 7 + seg.seq) * 0.15;
-
-    // Outer halo.
     ctx.globalAlpha = 0.38 * remaining * pulse;
     ctx.strokeStyle = seg.tint;
     ctx.lineWidth = 27;
@@ -401,16 +366,12 @@ function paintGrooves(ctx, G, view) {
     ctx.lineTo(seg.x, seg.y);
     ctx.stroke();
     ctx.shadowBlur = 0;
-
-    // Saturated body.
     ctx.globalAlpha = 0.97 * remaining;
     ctx.lineWidth = 10;
     ctx.beginPath();
     ctx.moveTo(seg.fromX, seg.fromY);
     ctx.lineTo(seg.x, seg.y);
     ctx.stroke();
-
-    // White-hot core.
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 3.4;
     ctx.beginPath();
@@ -420,7 +381,6 @@ function paintGrooves(ctx, G, view) {
   }
   ctx.globalAlpha = 1;
 }
-
 function paintItemBox(ctx, box, clock) {
   const bob = Math.sin(clock * 3.2 + box.phase) * 4;
   ctx.save();
@@ -451,7 +411,6 @@ function paintItemBox(ctx, box, clock) {
   ctx.fillText('?', 0, 1);
   ctx.restore();
 }
-
 function paintTrap(ctx, trap, clock) {
   ctx.save();
   ctx.translate(trap.x, trap.y);
@@ -492,7 +451,6 @@ function paintTrap(ctx, trap, clock) {
   }
   ctx.restore();
 }
-
 function paintProjectile(ctx, shot) {
   ctx.save();
   ctx.translate(shot.x, shot.y);
@@ -549,25 +507,19 @@ function paintProjectile(ctx, shot) {
   }
   ctx.restore();
 }
-
 export function paintKart(ctx, kart, clock, opts = {}) {
   const hopLift = kart.hopFor > 0 ? Math.sin((0.62 - kart.hopFor) / 0.62 * Math.PI) : 0;
   const shrinkScale = kart.shrinkFor > 0 ? 0.62 : 1;
   const scale = (opts.scale ?? 1) * shrinkScale * (1 + hopLift * 0.22);
-
   ctx.save();
   ctx.translate(kart.x, kart.y);
-  // Ground shadow stays planted while the kart hops.
   ctx.fillStyle = 'rgba(0,0,0,0.34)';
   ctx.beginPath();
   ctx.ellipse(7, 11, 30 * shrinkScale * (1 - hopLift * 0.35), 17 * shrinkScale * (1 - hopLift * 0.35), kart.heading, 0, FULL_TURN);
   ctx.fill();
-
   ctx.rotate(kart.heading);
   ctx.scale(scale, scale);
   if (kart.ghostFor > 0) ctx.globalAlpha = 0.45 + Math.sin(clock * 9) * 0.12;
-
-  // Boost flames from both exhausts; groove boost burns in livery colour.
   if (kart.boostFor > 0 || kart.grooveBoostFor > 0) {
     const flameLength = 32 + Math.random() * 24 + (kart.boostStrength || 0.6) * 16;
     for (const offsetY of [-9, 9]) {
@@ -584,7 +536,6 @@ export function paintKart(ctx, kart, clock, opts = {}) {
       ctx.fill();
     }
   }
-
   const paintWheel = (x, y, steerAngle) => {
     ctx.save();
     ctx.translate(x, y);
@@ -605,8 +556,6 @@ export function paintKart(ctx, kart, clock, opts = {}) {
   paintWheel(17, 17, kart.steerShown * 0.5);
   paintWheel(-16, -18, 0);
   paintWheel(-16, 18, 0);
-
-  // Body shell with a shaded lower flank.
   const shell = ctx.createLinearGradient(0, -19, 0, 19);
   shell.addColorStop(0, kart.livery);
   shell.addColorStop(0.55, kart.livery);
@@ -626,8 +575,6 @@ export function paintKart(ctx, kart, clock, opts = {}) {
   ctx.strokeStyle = 'rgba(0,0,0,0.35)';
   ctx.lineWidth = 2;
   ctx.stroke();
-
-  // Centre racing stripe in the trim colour.
   ctx.fillStyle = kart.trim;
   ctx.beginPath();
   ctx.moveTo(29, -4.5);
@@ -637,8 +584,6 @@ export function paintKart(ctx, kart, clock, opts = {}) {
   ctx.quadraticCurveTo(31, 0, 29, -4.5);
   ctx.closePath();
   ctx.fill();
-
-  // Side pods and cockpit tub.
   ctx.fillStyle = tintShift(kart.livery, -55);
   roundedRect(ctx, -12, -20, 22, 7, 3.5);
   ctx.fill();
@@ -648,8 +593,6 @@ export function paintKart(ctx, kart, clock, opts = {}) {
   ctx.beginPath();
   ctx.ellipse(-4, 0, 13, 10.5, 0, 0, FULL_TURN);
   ctx.fill();
-
-  // Driver: shoulders, helmet with stripe and visor, leaning in drifts.
   ctx.save();
   ctx.translate(-4, kart.drifting ? kart.driftSide * 3 : 0);
   ctx.fillStyle = kart.trim;
@@ -675,8 +618,6 @@ export function paintKart(ctx, kart, clock, opts = {}) {
   ctx.ellipse(9, -2.6, 1.6, 2.6, 0.4, 0, FULL_TURN);
   ctx.fill();
   ctx.restore();
-
-  // Rear wing and exhaust tips.
   ctx.fillStyle = tintShift(kart.livery, -30);
   roundedRect(ctx, -31, -19, 7, 38, 3);
   ctx.fill();
@@ -695,8 +636,6 @@ export function paintKart(ctx, kart, clock, opts = {}) {
   ctx.arc(-27, -9, 2, 0, FULL_TURN);
   ctx.arc(-27, 9, 2, 0, FULL_TURN);
   ctx.fill();
-
-  // Tier-coloured sparks at the rear tyres while a drift charges.
   if (kart.drifting && kart.driftTier > 0) {
     ctx.fillStyle = ['#ffffff', '#3ec6ff', '#ffb02e', '#c86bff'][kart.driftTier];
     ctx.shadowColor = ctx.fillStyle;
@@ -709,8 +648,6 @@ export function paintKart(ctx, kart, clock, opts = {}) {
     ctx.shadowBlur = 0;
   }
   ctx.restore();
-
-  // Status rings, drawn unrotated around the kart.
   if (kart.shieldFor > 0) {
     ctx.save();
     ctx.translate(kart.x, kart.y);
@@ -751,7 +688,6 @@ export function paintKart(ctx, kart, clock, opts = {}) {
     ctx.restore();
   }
 }
-
 export function paintScene(ctx, G, W, H) {
   const def = G.track.definition;
   const cam = G.camera;
@@ -765,7 +701,6 @@ export function paintScene(ctx, G, W, H) {
     w: W / cam.zoom + 160,
     h: H / cam.zoom + 160,
   };
-
   paintGround(ctx, G, view);
   for (const prop of G.props) {
     if (prop.x < view.x - 90 || prop.x > view.x + view.w + 90
@@ -778,11 +713,9 @@ export function paintScene(ctx, G, W, H) {
     if (box.respawnIn <= 0) paintItemBox(ctx, box, G.clock);
   }
   for (const trap of G.hazards) paintTrap(ctx, trap, G.clock);
-
   const byDepth = [...G.karts].sort((a, b) => a.y - b.y);
   for (const kart of byDepth) paintKart(ctx, kart, G.clock);
   for (const shot of G.projectiles) paintProjectile(ctx, shot);
-
   for (const p of G.sparks) {
     const fade = clampTo(p.life / p.maxLife, 0, 1);
     ctx.globalAlpha = fade * 0.9;
@@ -797,8 +730,6 @@ export function paintScene(ctx, G, W, H) {
     ctx.shadowBlur = 0;
   }
   ctx.globalAlpha = 1;
-
-  // Rival name plates during the race (the grid and podium stay clean).
   ctx.font = '800 13px system-ui, sans-serif';
   ctx.textAlign = 'center';
   if (G.phase === 'race') {
@@ -819,8 +750,6 @@ export function paintScene(ctx, G, W, H) {
       ctx.fillText(label, kart.x + 5, kart.y - 47.5);
     }
   }
-
-  // Bobbing chevron over the player's kart.
   const player = G.player;
   if (player && G.phase === 'race') {
     const bob = Math.sin(G.clock * 5) * 3;
@@ -837,8 +766,6 @@ export function paintScene(ctx, G, W, H) {
   }
   ctx.restore();
   drawFestivalLayer(ctx, G, W, H);
-
-  // Screen-space grade per circuit, then a vignette and lightning flash.
   const grade = ctx.createLinearGradient(0, 0, 0, H);
   if (def.id === 'neon') {
     grade.addColorStop(0, 'rgba(20,16,64,0.20)');
@@ -852,13 +779,11 @@ export function paintScene(ctx, G, W, H) {
   }
   ctx.fillStyle = grade;
   ctx.fillRect(0, 0, W, H);
-
   const vignette = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.95);
   vignette.addColorStop(0, 'rgba(0,0,0,0)');
   vignette.addColorStop(1, 'rgba(4,6,18,0.42)');
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, W, H);
-
   if (G.flash > 0) {
     ctx.fillStyle = `rgba(190,230,255,${clampTo(G.flash, 0, 0.5)})`;
     ctx.fillRect(0, 0, W, H);

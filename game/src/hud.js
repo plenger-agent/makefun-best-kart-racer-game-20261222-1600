@@ -1,24 +1,18 @@
 // hud.js — menu, countdown, race HUD, podium, pause; clickable
-// regions register into G.buttons each frame.
-
 import { clampTo, FULL_TURN, TRACKS } from './tracks.js';
 import { catalogEntry } from './items.js';
 import { LINEUP, DRIFT_TIER_AT } from './racers.js';
 import { paintKart, roundedRect, tintShift } from './render.js';
 import { drawBadgeToasts } from './festival.js';
-
 export const CUP_POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
-
 const ordinal = (n) =>
   n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n % 100 >= 11 && n % 100 <= 13) ? 0 : n % 10]);
-
 export function formatClock(seconds) {
   if (!seconds || !isFinite(seconds)) return '--:--.-';
   const minutes = Math.floor(seconds / 60);
   const rest = seconds - minutes * 60;
   return `${minutes}:${rest.toFixed(1).padStart(4, '0')}`;
 }
-
 function panel(ctx, x, y, w, h, alpha = 0.66) {
   ctx.fillStyle = `rgba(10,13,32,${alpha})`;
   roundedRect(ctx, x, y, w, h, 14);
@@ -28,7 +22,6 @@ function panel(ctx, x, y, w, h, alpha = 0.66) {
   roundedRect(ctx, x, y, w, h, 14);
   ctx.stroke();
 }
-
 function write(ctx, str, x, y, { size = 16, weight = 800, tint = '#ffffff', align = 'left' } = {}) {
   ctx.font = `${weight} ${size}px system-ui, sans-serif`;
   ctx.fillStyle = tint;
@@ -36,7 +29,6 @@ function write(ctx, str, x, y, { size = 16, weight = 800, tint = '#ffffff', alig
   ctx.textBaseline = 'middle';
   ctx.fillText(str, x, y);
 }
-
 function clickableButton(ctx, G, x, y, w, h, label, action, { fill = '#ffcf3e', ink = '#23160a', size = 19 } = {}) {
   const hovering = G.mouse.x >= x && G.mouse.x <= x + w && G.mouse.y >= y && G.mouse.y <= y + h;
   ctx.save();
@@ -50,8 +42,6 @@ function clickableButton(ctx, G, x, y, w, h, label, action, { fill = '#ffcf3e', 
   write(ctx, label, x + w / 2, y + h / 2 + 1, { size, weight: 900, tint: ink, align: 'center' });
   G.buttons.push({ x, y, w, h, action });
 }
-
-// ---- item glyphs ----
 export function paintItemGlyph(ctx, id, x, y, size) {
   const entry = catalogEntry(id);
   ctx.save();
@@ -265,21 +255,15 @@ export function paintItemGlyph(ctx, id, x, y, size) {
   }
   ctx.restore();
 }
-
-// ---- race HUD ----
 export function paintHud(ctx, G, W, H) {
   const player = G.player;
   const def = G.track.definition;
-
-  // Position and lap, top-left.
   panel(ctx, 18, 16, 196, 86);
   write(ctx, ordinal(player.place), 36, 50, {
     size: 46, weight: 900, tint: player.place === 1 ? '#ffd23e' : '#ffffff',
   });
   write(ctx, '/ 8', 118, 58, { size: 20, tint: '#aebadd' });
   write(ctx, `LAP ${Math.min(player.lap, def.laps)} / ${def.laps}`, 36, 86, { size: 17, tint: '#aef4ff' });
-
-  // Live position tower under it.
   const towerTop = 116;
   panel(ctx, 18, towerTop, 196, 8 * 27 + 14, 0.55);
   G.order.forEach((kart, i) => {
@@ -298,8 +282,6 @@ export function paintHud(ctx, G, W, H) {
     if (kart.finished) write(ctx, 'FIN', 202, y, { size: 12, tint: '#7dff9a', align: 'right' });
     else if (kart.chain >= 6) write(ctx, `x${kart.chain}`, 202, y, { size: 12, tint: kart.livery, align: 'right' });
   });
-
-  // Minimap, race clock and best lap, top-right.
   const mapW = 208;
   const mapH = 158;
   const mapX = W - mapW - 18;
@@ -346,8 +328,6 @@ export function paintHud(ctx, G, W, H) {
       size: 12, tint: '#ffd23e', align: 'right',
     });
   }
-
-  // Item slot with roulette face, bottom-left.
   const slotX = 18;
   const slotY = H - 128;
   panel(ctx, slotX, slotY, 240, 110);
@@ -372,8 +352,6 @@ export function paintHud(ctx, G, W, H) {
     write(ctx, '— empty —', slotX + 90, slotY + 58, { size: 15, tint: '#8fa0cc' });
     write(ctx, 'grab a ? box', slotX + 90, slotY + 78, { size: 11.5, weight: 600, tint: '#8fa0cc' });
   }
-
-  // Groove chain meter + drift charge, bottom-centre: the hook, huge.
   const meterW = 420;
   const meterX = W / 2 - meterW / 2;
   const meterY = H - 110;
@@ -392,7 +370,6 @@ export function paintHud(ctx, G, W, H) {
   write(ctx, chainNote, meterX + meterW - 20, meterY + 28, {
     size: 13, weight: 700, tint: '#c6cfee', align: 'right',
   });
-
   const barX = meterX + 22;
   const barY = meterY + 58;
   const barW = meterW - 44;
@@ -421,8 +398,6 @@ export function paintHud(ctx, G, W, H) {
     W / 2, meterY + 84, {
       size: 11, weight: 800, tint: player.driftTier ? chainTint : '#8fa0cc', align: 'center',
     });
-
-  // Speedometer, bottom-right.
   const dialX = W - 118;
   const dialY = H - 104;
   panel(ctx, W - 226, H - 128, 208, 110);
@@ -446,8 +421,6 @@ export function paintHud(ctx, G, W, H) {
   if (player.slipCharge > 0.15 && player.slipFor <= 0) {
     write(ctx, 'SLIPSTREAM…', dialX, H - 140, { size: 13, weight: 900, tint: '#aef4ff', align: 'center' });
   }
-
-  // Announcement banner, big enough to read in a thumbnail.
   if (G.banner && G.clock < G.banner.until) {
     const fade = clampTo((G.banner.until - G.clock) / 0.35, 0, 1);
     ctx.globalAlpha = fade;
@@ -461,8 +434,6 @@ export function paintHud(ctx, G, W, H) {
     ctx.restore();
     ctx.globalAlpha = 1;
   }
-
-  // Ink across the player's visor.
   if (player.inkFor > 0) {
     ctx.fillStyle = 'rgba(20,20,38,0.82)';
     const blobs = [[0.22, 0.3, 150], [0.72, 0.24, 180], [0.5, 0.62, 130], [0.86, 0.68, 140], [0.14, 0.78, 120]];
@@ -476,8 +447,6 @@ export function paintHud(ctx, G, W, H) {
     }
     write(ctx, 'INKED!', W / 2, 196, { size: 30, weight: 900, tint: '#aab4ff', align: 'center' });
   }
-
-  // Radial speed lines while boosting.
   if ((player.boostFor > 0 || player.slipFor > 0) && G.phase === 'race') {
     ctx.strokeStyle = 'rgba(255,255,255,0.16)';
     ctx.lineWidth = 3;
@@ -493,7 +462,6 @@ export function paintHud(ctx, G, W, H) {
   }
   drawBadgeToasts(ctx, G, W);
 }
-
 export function paintCountdown(ctx, G, W, H) {
   const remaining = G.countdownFor;
   panel(ctx, W / 2 - 200, 78, 400, 128, 0.72);
@@ -521,8 +489,6 @@ export function paintCountdown(ctx, G, W, H) {
     write(ctx, 'GO!', W / 2, 262, { size: 100, weight: 900, tint: '#7dff9a', align: 'center' });
   }
 }
-
-// ---- menu ----
 function paintTrackOutline(ctx, track, x, y, w, h, tint) {
   const bounds = track.bounds;
   const pad = 150;
@@ -551,7 +517,6 @@ function paintTrackOutline(ctx, track, x, y, w, h, tint) {
   ctx.arc(toX(start.x), toY(start.y), 4.5, 0, FULL_TURN);
   ctx.fill();
 }
-
 function wrapWords(ctx, str, x, y, maxWidth, lineHeight, opts) {
   let line = '';
   let cursorY = y;
@@ -568,7 +533,6 @@ function wrapWords(ctx, str, x, y, maxWidth, lineHeight, opts) {
   }
   if (line) write(ctx, line, x, cursorY, opts);
 }
-
 export function paintMenu(ctx, G, W, H) {
   const backdrop = ctx.createLinearGradient(0, 0, 0, H);
   backdrop.addColorStop(0, 'rgba(8,10,28,0.88)');
@@ -576,7 +540,6 @@ export function paintMenu(ctx, G, W, H) {
   backdrop.addColorStop(1, 'rgba(8,10,28,0.9)');
   ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, W, H);
-
   write(ctx, 'DRIFTLINE GP', W / 2, 74, { size: 76, weight: 900, align: 'center' });
   ctx.lineCap = 'round';
   const swoosh = ctx.createLinearGradient(W / 2 - 330, 0, W / 2 + 330, 0);
@@ -597,7 +560,6 @@ export function paintMenu(ctx, G, W, H) {
   write(ctx, '3 TRACKS · 8 KARTS · 12 ITEMS · 3-RACE CUP', W / 2, 182, {
     size: 14, weight: 900, tint: '#ffd23e', align: 'center',
   });
-
   const cardW = 372;
   const cardH = 252;
   const gap = 26;
@@ -615,7 +577,6 @@ export function paintMenu(ctx, G, W, H) {
     ctx.lineWidth = selected ? 4 : 2;
     roundedRect(ctx, x, cardsY, cardW, cardH, 18);
     ctx.stroke();
-
     const skyGrad = ctx.createLinearGradient(x, cardsY, x, cardsY + 128);
     skyGrad.addColorStop(0, def.skyStops[0]);
     skyGrad.addColorStop(1, def.skyStops[1]);
@@ -626,7 +587,6 @@ export function paintMenu(ctx, G, W, H) {
     ctx.fillRect(x + 10, cardsY + 10, cardW - 20, 118);
     paintTrackOutline(ctx, G.menuTracks[i], x + 10, cardsY + 10, cardW - 20, 118, def.grooveTint);
     ctx.restore();
-
     write(ctx, `${i + 1}. ${def.title}`, x + 20, cardsY + 150, { size: 22, weight: 900 });
     write(ctx, def.strapline, x + 20, cardsY + 174, { size: 12, weight: 900, tint: def.accent });
     wrapWords(ctx, def.blurb, x + 20, cardsY + 198, cardW - 40, 16, {
@@ -637,13 +597,10 @@ export function paintMenu(ctx, G, W, H) {
     }
     G.buttons.push({ x, y: cardsY, w: cardW, h: cardH, action: `track:${i}` });
   });
-
   clickableButton(ctx, G, W / 2 - 356, 486, 344, 58, '▶  SINGLE RACE', 'single', { fill: '#ffcf3e', size: 21 });
   clickableButton(ctx, G, W / 2 + 12, 486, 344, 58, '🏆  3-RACE CUP', 'cup', {
     fill: '#ff2e88', ink: '#ffffff', size: 21,
   });
-
-  // Field strip with speed / grip / boost bars.
   const stripY = 566;
   panel(ctx, 60, stripY, W - 120, 92, 0.6);
   write(ctx, 'THE FIELD — SPEED / GRIP / BOOST', 84, stripY + 20, { size: 12, weight: 900, tint: '#8fa0cc' });
@@ -671,19 +628,15 @@ export function paintMenu(ctx, G, W, H) {
       ctx.fill();
     });
   });
-
   write(ctx, 'W/↑ drive · A D steer · SHIFT drift (paints your groove) · SPACE item · P pause · R restart · M mute · mouse menus',
     W / 2, H - 24, { size: 14, weight: 700, tint: '#aebadd', align: 'center' });
 }
-
-// ---- results / podium ----
 export function paintResults(ctx, G, W, H) {
   const backdrop = ctx.createLinearGradient(0, 0, 0, H);
   backdrop.addColorStop(0, 'rgba(8,10,28,0.82)');
   backdrop.addColorStop(1, 'rgba(8,10,28,0.92)');
   ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, W, H);
-
   const player = G.player;
   const cupDecided = G.cup && G.cup.raceIndex >= 2;
   const headline = cupDecided
@@ -697,7 +650,6 @@ export function paintResults(ctx, G, W, H) {
   write(ctx,
     `${G.track.definition.title} · ${formatClock(player.finishClock || G.raceClock)} · best lap ${formatClock(player.bestLap)} · grooves painted ${player.paintedCount} · stolen ${player.stealCount}`,
     W / 2, 96, { size: 16, weight: 700, tint: '#aef4ff', align: 'center' });
-
   const order = G.order;
   const podiumBase = 392;
   const blocks = [
@@ -734,7 +686,6 @@ export function paintResults(ctx, G, W, H) {
       size: 19, weight: 900, tint: block.kart.human ? '#ffd23e' : '#ffffff', align: 'center',
     });
   }
-
   for (const piece of G.confetti) {
     ctx.save();
     ctx.translate(piece.x, piece.y);
@@ -743,7 +694,6 @@ export function paintResults(ctx, G, W, H) {
     ctx.fillRect(-piece.size / 2, -piece.size / 4, piece.size, piece.size / 2);
     ctx.restore();
   }
-
   const tableX = W / 2 - 430;
   const tableY = 404;
   const tableW = 860;
@@ -785,7 +735,6 @@ export function paintResults(ctx, G, W, H) {
       write(ctx, `${kart.stealCount}`, tableX + tableW - 22, y, { size: 15, tint: '#c6cfee', align: 'right' });
     }
   });
-
   const buttonsY = tableY + 8 * 26 + 48;
   if (G.cup && !cupDecided) {
     const nextTitle = TRACKS[(G.cup.firstTrack + G.cup.raceIndex + 1) % 3].title.toUpperCase();
@@ -798,7 +747,6 @@ export function paintResults(ctx, G, W, H) {
     fill: '#3a4470', ink: '#ffffff', size: 19,
   });
 }
-
 export function paintPause(ctx, G, W, H) {
   ctx.fillStyle = 'rgba(8,10,28,0.72)';
   ctx.fillRect(0, 0, W, H);

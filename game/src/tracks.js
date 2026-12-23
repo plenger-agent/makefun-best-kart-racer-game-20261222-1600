@@ -1,21 +1,13 @@
 // tracks.js — circuit definitions and the spline toolkit: control
-// points become evenly resampled samples everyone downstream reads.
-// Mango Coast, Neon Night Market, Volcano Sunset.
-
 export const FULL_TURN = Math.PI * 2;
-
 export const clampTo = (value, low, high) => (value < low ? low : value > high ? high : value);
 export const mix = (from, to, t) => from + (to - from) * t;
-
-/** Fold an angle into the (-PI, PI] range. */
 export function foldAngle(angle) {
   let a = angle;
   while (a > Math.PI) a -= FULL_TURN;
   while (a < -Math.PI) a += FULL_TURN;
   return a;
 }
-
-/** Tiny deterministic PRNG so scenery dressing is identical every load. */
 export function seededRng(seed) {
   let state = seed >>> 0;
   return () => {
@@ -26,7 +18,6 @@ export function seededRng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
 export const TRACKS = [
   {
     id: 'coast',
@@ -104,13 +95,6 @@ export const TRACKS = [
     ],
   },
 ];
-
-/**
- * Turn a track definition into evenly spaced samples.
- * Each sample: { x, y, dirX, dirY, heading, bend, dist } where `bend` is
- * the signed heading change across a short window — the AI's corner
- * sharpness signal.
- */
 export function buildTrack(definition) {
   const anchors = definition.anchors;
   const ringSize = anchors.length;
@@ -130,8 +114,6 @@ export function buildTrack(definition) {
       dense.push([axis(before[0], here[0], next[0], after[0]), axis(before[1], here[1], next[1], after[1])]);
     }
   }
-
-  // Arc-length table over the dense polyline.
   const spanLengths = [];
   let lapLength = 0;
   for (let i = 0; i < dense.length; i++) {
@@ -141,7 +123,6 @@ export function buildTrack(definition) {
     spanLengths.push(d);
     lapLength += d;
   }
-
   const targetSpacing = 14;
   const sampleCount = Math.max(120, Math.round(lapLength / targetSpacing));
   const samples = [];
@@ -158,7 +139,6 @@ export function buildTrack(definition) {
     const frac = spanLengths[cursor] ? (wanted - walked) / spanLengths[cursor] : 0;
     samples.push({ x: mix(a[0], b[0], frac), y: mix(a[1], b[1], frac), dist: wanted });
   }
-
   for (let k = 0; k < sampleCount; k++) {
     const behind = samples[(k - 3 + sampleCount) % sampleCount];
     const ahead = samples[(k + 3) % sampleCount];
@@ -174,7 +154,6 @@ export function buildTrack(definition) {
     const exit = samples[(k + 6) % sampleCount].heading;
     samples[k].bend = foldAngle(exit - entry);
   }
-
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const p of samples) {
     if (p.x < minX) minX = p.x;
@@ -182,7 +161,6 @@ export function buildTrack(definition) {
     if (p.x > maxX) maxX = p.x;
     if (p.y > maxY) maxY = p.y;
   }
-
   return {
     definition,
     samples,
@@ -192,13 +170,6 @@ export function buildTrack(definition) {
     bounds: { minX, minY, maxX, maxY },
   };
 }
-
-/**
- * Closest sample to a world point. Karts move continuously, so searching
- * a window around the previous index is exact in practice and cheap.
- * Pass hint < 0 (or omit) for a full scan. Also reports the signed
- * sideways offset from the centreline.
- */
 export function closestSample(track, x, y, hint) {
   const { samples, sampleCount } = track;
   let bestIndex = 0;
@@ -220,8 +191,6 @@ export function closestSample(track, x, y, hint) {
   const sideways = (x - p.x) * -p.dirY + (y - p.y) * p.dirX;
   return { index: bestIndex, distance: Math.sqrt(bestDistSq), sideways };
 }
-
-/** World position of a sample, shifted sideways from the centreline. */
 export function pointOnTrack(track, index, sideways = 0) {
   const wrapped = ((index % track.sampleCount) + track.sampleCount) % track.sampleCount;
   const p = track.samples[wrapped];
@@ -234,12 +203,6 @@ export function pointOnTrack(track, index, sideways = 0) {
     bend: p.bend,
   };
 }
-
-/**
- * Dress a circuit: scatter themed props away from the tarmac (checking
- * they don't land on another leg of the loop) and lay out the five
- * item-box stations, four boxes abreast at each.
- */
 export function dressTrack(track, seed) {
   const rng = seededRng(seed);
   const def = track.definition;
@@ -260,7 +223,6 @@ export function dressTrack(track, seed) {
       variant: rng(),
     });
   }
-
   const boxes = [];
   for (const lapFraction of [0.14, 0.34, 0.54, 0.74, 0.92]) {
     const index = Math.floor(lapFraction * track.sampleCount);

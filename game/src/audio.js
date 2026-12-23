@@ -1,6 +1,4 @@
 // audio.js — WebAudio synthesis only: engine putter, drift screech,
-// groove chain climbing a pentatonic ladder.
-
 let audioCtx = null;
 let masterBus = null;
 let engineOsc = null;
@@ -10,10 +8,7 @@ let engineLevel = null;
 let screechSource = null;
 let screechFilter = null;
 let screechLevel = null;
-
 export let soundMuted = false;
-
-/** Create (or resume) the audio graph. Safe to call on every gesture. */
 export function initAudio() {
   if (audioCtx) {
     if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -25,8 +20,6 @@ export function initAudio() {
   masterBus = audioCtx.createGain();
   masterBus.gain.value = soundMuted ? 0 : 0.5;
   masterBus.connect(audioCtx.destination);
-
-  // Engine voice: detuned saw + square sub through a tracking lowpass.
   engineOsc = audioCtx.createOscillator();
   engineOsc.type = 'sawtooth';
   engineOsc.frequency.value = 72;
@@ -45,9 +38,6 @@ export function initAudio() {
   engineLevel.connect(masterBus);
   engineOsc.start();
   engineSub.start();
-
-  // Drift screech: a looping white-noise buffer behind a bandpass whose
-  // centre wobbles while the tyres are lit.
   const noiseLength = audioCtx.sampleRate;
   const noiseBuffer = audioCtx.createBuffer(1, noiseLength, audioCtx.sampleRate);
   const channel = noiseBuffer.getChannelData(0);
@@ -66,13 +56,10 @@ export function initAudio() {
   screechLevel.connect(masterBus);
   screechSource.start();
 }
-
 export function setSoundMuted(muted) {
   soundMuted = muted;
   if (masterBus) masterBus.gain.value = muted ? 0 : 0.5;
 }
-
-/** Continuous voices, updated once per frame from the player's kart. */
 export function engineHum(speedFraction, drifting, racing) {
   if (!audioCtx) return;
   const now = audioCtx.currentTime;
@@ -86,7 +73,6 @@ export function engineHum(speedFraction, drifting, racing) {
     screechFilter.frequency.setTargetAtTime(1220 + Math.sin(now * 23) * 330, now, 0.03);
   }
 }
-
 function blip(freq, seconds, { wave = 'sine', volume = 0.16, glideTo = 0, delay = 0 } = {}) {
   if (!audioCtx) return;
   const start = audioCtx.currentTime + delay;
@@ -103,7 +89,6 @@ function blip(freq, seconds, { wave = 'sine', volume = 0.16, glideTo = 0, delay 
   osc.start(start);
   osc.stop(start + seconds + 0.05);
 }
-
 function noiseHit(seconds, volume, cutoff, delay = 0) {
   if (!audioCtx) return;
   const start = audioCtx.currentTime + delay;
@@ -123,9 +108,7 @@ function noiseHit(seconds, volume, cutoff, delay = 0) {
   gain.connect(masterBus);
   source.start(start);
 }
-
 const CHAIN_LADDER = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093];
-
 export const sounds = {
   click: () => blip(880, 0.07, { wave: 'triangle', volume: 0.1 }),
   countdownBeep: (go) => blip(go ? 1180 : 520, go ? 0.5 : 0.18, { wave: 'square', volume: 0.12 }),
