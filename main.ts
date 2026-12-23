@@ -1,25 +1,28 @@
-// DRIFTLINE GP — make.fun entry handoff (Node 22, standard library only).
+// DRIFTLINE GP — hand-in program for the make.fun kart bounty (Node 22+).
 //
-// The game itself is the static site under game/ (open game/index.html, or
-// serve it with `node serve.ts`): every drift paints a glowing groove line
-// that any kart can ride for boost, across 3 tracks with 8 karts, 12 items
-// and a 3-race cup. This program hands the entry in: it copies game/ and
-// screenshots/ beside this file into /output (MAKEFUN_OUTPUT_DIR stands in
-// outside the grader) and writes /output/dossier.json with the vendored
-// make.fun library, after checking the caps the scorer enforces so a refusal
-// is explained here instead of discovered at grading time.
+// The playable thing is the static site in game/: three circuits, eight
+// karts, twelve items, a three-race cup, and one signature rule — holding
+// a drift paints a glowing groove onto the tarmac that stays live for
+// about six seconds, and whoever rides that line (painter or thief) gets
+// boosted along it. Open game/index.html, or serve the folder locally
+// with `node serve.ts`.
+//
+// This file only delivers the entry: it validates the caps the grader
+// enforces, copies game/ and screenshots/ into the output directory
+// (/output, or MAKEFUN_OUTPUT_DIR when running elsewhere), and writes
+// dossier.json using the vendored make.fun helper.
 
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
 
-const root = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const here = fileURLToPath(new URL('.', import.meta.url));
+const destination = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-// Scorer caps: dossier text budget, at most 4 screenshots of 256 KiB, and the
-// game/ tree limits (file count, total bytes, path length).
-const caps: DossierCaps = {
+// Limits mirrored from the scoring side: dossier text budget, up to four
+// screenshots of 256 KiB each, and the game/ tree ceilings.
+const LIMITS: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
@@ -27,58 +30,63 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
-function entryProblems(): string[] {
-  const problems: string[] = [];
-  const gameDir = join(root, 'game');
-  if (!existsSync(join(gameDir, 'index.html'))) problems.push('game/index.html is missing');
-  let files = 0, bytes = 0;
-  const walk = (dir: string, rel: string) => {
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      const path = rel ? `${rel}/${e.name}` : e.name;
-      files++;
-      if (Buffer.byteLength(path) > caps.game_path_max_bytes!) problems.push(`game/${path}: path over ${caps.game_path_max_bytes} bytes`);
-      if (e.isDirectory()) walk(join(dir, e.name), path);
-      else if (e.isFile()) bytes += lstatSync(join(dir, e.name)).size;
-      else problems.push(`game/${path}: not a plain file`);
+function auditEntry(): string[] {
+  const faults: string[] = [];
+  const gameRoot = join(here, 'game');
+  if (!existsSync(join(gameRoot, 'index.html'))) faults.push('game/index.html is absent');
+
+  let entryCount = 0;
+  let byteTotal = 0;
+  const descend = (dir: string, prefix: string): void => {
+    for (const child of readdirSync(dir, { withFileTypes: true })) {
+      const rel = prefix === '' ? child.name : `${prefix}/${child.name}`;
+      entryCount += 1;
+      if (Buffer.byteLength(rel) > LIMITS.game_path_max_bytes!) {
+        faults.push(`game/${rel}: path exceeds ${LIMITS.game_path_max_bytes} bytes`);
+      }
+      if (child.isDirectory()) descend(join(dir, child.name), rel);
+      else if (child.isFile()) byteTotal += lstatSync(join(dir, child.name)).size;
+      else faults.push(`game/${rel}: not a regular file`);
     }
   };
-  if (existsSync(gameDir)) walk(gameDir, '');
-  if (files > caps.game_max_files!) problems.push(`game/ has ${files} entries (max ${caps.game_max_files})`);
-  if (bytes > caps.game_max_bytes!) problems.push(`game/ is ${bytes} bytes (max ${caps.game_max_bytes})`);
+  if (existsSync(gameRoot)) descend(gameRoot, '');
+  if (entryCount > LIMITS.game_max_files!) faults.push(`game/ holds ${entryCount} entries (cap ${LIMITS.game_max_files})`);
+  if (byteTotal > LIMITS.game_max_bytes!) faults.push(`game/ weighs ${byteTotal} bytes (cap ${LIMITS.game_max_bytes})`);
 
-  const shotsDir = join(root, 'screenshots');
-  const shots = existsSync(shotsDir)
-    ? readdirSync(shotsDir).filter((n) => !n.startsWith('.')).sort()
+  const shotRoot = join(here, 'screenshots');
+  const shots = existsSync(shotRoot)
+    ? readdirSync(shotRoot).filter((name) => !name.startsWith('.')).sort()
     : [];
-  if (shots.length === 0) problems.push('screenshots/ holds no image');
-  if (shots.length > caps.screenshots.max) problems.push(`screenshots/ has ${shots.length} files (max ${caps.screenshots.max})`);
+  if (shots.length === 0) faults.push('screenshots/ is empty');
+  if (shots.length > LIMITS.screenshots.max) faults.push(`screenshots/ holds ${shots.length} files (cap ${LIMITS.screenshots.max})`);
   for (const name of shots) {
-    const size = lstatSync(join(shotsDir, name)).size;
-    if (size > caps.screenshots.max_bytes) problems.push(`screenshots/${name} is ${size} bytes (max ${caps.screenshots.max_bytes})`);
-    const head = readFileSync(join(shotsDir, name)).subarray(0, 3);
-    const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
-    const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e;
-    if (!isJpeg && !isPng) problems.push(`screenshots/${name} is neither PNG nor JPEG`);
+    const full = join(shotRoot, name);
+    const size = lstatSync(full).size;
+    if (size > LIMITS.screenshots.max_bytes) faults.push(`screenshots/${name} is ${size} bytes (cap ${LIMITS.screenshots.max_bytes})`);
+    const magic = readFileSync(full).subarray(0, 3);
+    const jpeg = magic[0] === 0xff && magic[1] === 0xd8 && magic[2] === 0xff;
+    const png = magic[0] === 0x89 && magic[1] === 0x50 && magic[2] === 0x4e;
+    if (!jpeg && !png) faults.push(`screenshots/${name} is not PNG or JPEG`);
   }
-  return problems;
+  return faults;
 }
 
-const problems = entryProblems();
-if (problems.length) {
-  for (const p of problems) console.error(`main.ts: ${p}`);
+const faults = auditEntry();
+if (faults.length > 0) {
+  for (const fault of faults) console.error(`main.ts: ${fault}`);
   process.exitCode = 1;
 } else {
-  mkdirSync(out, { recursive: true });
-  cpSync(join(root, 'game'), join(out, 'game'), { recursive: true });
-  mkdirSync(join(out, 'screenshots'), { recursive: true });
-  cpSync(join(root, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+  mkdirSync(destination, { recursive: true });
+  cpSync(join(here, 'game'), join(destination, 'game'), { recursive: true });
+  mkdirSync(join(destination, 'screenshots'), { recursive: true });
+  cpSync(join(here, 'screenshots'), join(destination, 'screenshots'), { recursive: true });
   try {
-    writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-    console.log('DRIFTLINE GP handed in: game/, screenshots/ and dossier.json written to', out);
+    writeFileSync(join(destination, 'dossier.json'), buildDossier(destination, LIMITS));
+    console.log('DRIFTLINE GP delivered — game/, screenshots/ and dossier.json are in', destination);
     console.log('3 tracks · 8 karts · 12 items · 3-race cup · every drift paints a stealable groove');
   } catch (err) {
     if (!(err instanceof DossierError)) throw err;
-    console.error(`main.ts: no dossier.json written: ${err.message}`);
+    console.error(`main.ts: dossier.json not written: ${err.message}`);
     process.exitCode = 1;
   }
 }

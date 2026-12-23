@@ -3,18 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DRIFTLINE GP — every drift paints a glowing boost line rivals can steal</title>
+<title>DRIFTLINE GP — drift a glowing line, then fight to keep it</title>
 <style>
-  html, body { margin: 0; padding: 0; background: #0b0e1d; height: 100%; overflow: hidden; }
-  #stage { position: fixed; inset: 0; display: grid; place-items: center;
-           background: radial-gradient(120% 90% at 50% 0%, #1c2447 0%, #0b0e1d 70%); }
-  canvas { width: min(100vw, calc(100vh * 16 / 9)); height: auto; aspect-ratio: 16 / 9;
-           border-radius: 10px; box-shadow: 0 24px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(140,170,255,.25);
-           cursor: pointer; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #090c1c; }
+  #frame {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: radial-gradient(130% 95% at 50% -10%, #232c58 0%, #090c1c 72%);
+  }
+  canvas {
+    width: min(100vw, calc(100vh * 16 / 9)); height: auto; aspect-ratio: 16 / 9;
+    border-radius: 12px; cursor: pointer;
+    box-shadow: 0 28px 90px rgba(0,0,0,.7), 0 0 0 1px rgba(150,180,255,.28);
+  }
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="screen" width="1280" height="720"></canvas></div>
-<script type="module" src="src/driftline.js"></script>
+<div id="frame"><canvas id="screen" width="1280" height="720"></canvas></div>
+<script type="module" src="src/game.js"></script>
 </body>
 </html>
