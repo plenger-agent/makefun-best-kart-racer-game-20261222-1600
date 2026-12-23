@@ -68,11 +68,15 @@ you, and every one of them is painting lines you can steal.
   tiers (blue / orange / violet), slipstream bursts, lap counter with best
   lap, live position tower, minimap, speedometer, race clock, banners,
   pause, restart, finish confetti and a podium with full results.
-- **Presentation.** Big readable karts with drivers, spoilers, steering
-  wheels and boost flames; a close camera with speed zoom and shake;
-  themed lighting grades and vignette; particles, speed lines and ink
-  splats; every sound synthesised live with WebAudio (engine, drift
-  screech, groove chimes, fanfare). No assets, no libraries, no network.
+- **Festival layer.** Fourteen unlockable badges (first steal, x30
+  chain, comeback, photo finish…) with toast cards and a medallion
+  shelf on menu and podium; rivals talk back in speech bubbles when
+  you steal their line or shove past; petals, neon sparks and volcano
+  embers drift through each circuit under swaying bunting; and your
+  best lap returns as a translucent ghost kart to chase (toggle `G`).
+- **Presentation.** Big readable karts, close camera with speed zoom
+  and shake, themed grades, particles; every sound synthesised live
+  with WebAudio. No assets, no libraries, no network.
 
 ## Screenshots
 
@@ -83,11 +87,10 @@ you, and every one of them is painting lines you can steal.
 
 ## Development
 
-Static files under `game/` (ES modules, no build step): `tracks.js` bakes
-the circuits, `racers.js` runs physics, rival brains and the groove
-system, `items.js` holds the twelve pickups, `render.js` paints the world,
-`hud.js` draws menus and instruments, `audio.js` synthesises the sound,
-and `game.js` ties it together. `main.ts` hands the entry in per the
+Static files under `game/` (ES modules, no build step): `tracks.js`
+bakes circuits, `racers.js` physics/brains/grooves, `items.js` pickups,
+`render.js` world, `hud.js` menus, `audio.js` sound, `festival.js`
+badges/chatter/ghost, `game.js` ties it together. `main.ts` hands in per the
 make.fun kit; `serve.ts` serves it locally. Screenshot scenes are staged
 with `?shot=cover|grid|chaos|podium` (see `shots.json`): real simulation
 frames, frozen for the camera.

@@ -1,8 +1,5 @@
-// audio.js — the whole soundtrack is synthesised in the browser with
-// WebAudio. No audio files, nothing fetched. A two-oscillator engine
-// putter follows the player's speed, filtered noise screeches through
-// drifts, and the groove chain climbs a pentatonic ladder note by note
-// so a long steal literally sounds like it is rising.
+// audio.js — WebAudio synthesis only: engine putter, drift screech,
+// groove chain climbing a pentatonic ladder.
 
 let audioCtx = null;
 let masterBus = null;

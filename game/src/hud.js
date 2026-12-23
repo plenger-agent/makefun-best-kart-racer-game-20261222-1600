@@ -1,13 +1,11 @@
-// hud.js — every screen that is not the world itself: the menu with
-// circuit cards and cup mode, countdown lights over the grid, the race
-// HUD (position tower, minimap, item slot, groove chain meter, drift
-// charge bar, speedometer), the podium with cup points, and pause.
-// Clickable regions register into G.buttons each frame for the mouse.
+// hud.js — menu, countdown, race HUD, podium, pause; clickable
+// regions register into G.buttons each frame.
 
 import { clampTo, FULL_TURN, TRACKS } from './tracks.js';
 import { catalogEntry } from './items.js';
 import { LINEUP, DRIFT_TIER_AT } from './racers.js';
 import { paintKart, roundedRect, tintShift } from './render.js';
+import { drawBadgeToasts } from './festival.js';
 
 export const CUP_POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
 
@@ -53,7 +51,7 @@ function clickableButton(ctx, G, x, y, w, h, label, action, { fill = '#ffcf3e', 
   G.buttons.push({ x, y, w, h, action });
 }
 
-// ---- item glyphs, one per catalog entry -------------------------------------
+// ---- item glyphs ----
 export function paintItemGlyph(ctx, id, x, y, size) {
   const entry = catalogEntry(id);
   ctx.save();
@@ -268,7 +266,7 @@ export function paintItemGlyph(ctx, id, x, y, size) {
   ctx.restore();
 }
 
-// ---- race HUD -----------------------------------------------------------------
+// ---- race HUD ----
 export function paintHud(ctx, G, W, H) {
   const player = G.player;
   const def = G.track.definition;
@@ -493,6 +491,7 @@ export function paintHud(ctx, G, W, H) {
       ctx.stroke();
     }
   }
+  drawBadgeToasts(ctx, G, W);
 }
 
 export function paintCountdown(ctx, G, W, H) {
@@ -523,7 +522,7 @@ export function paintCountdown(ctx, G, W, H) {
   }
 }
 
-// ---- menu ---------------------------------------------------------------------
+// ---- menu ----
 function paintTrackOutline(ctx, track, x, y, w, h, tint) {
   const bounds = track.bounds;
   const pad = 150;
@@ -677,7 +676,7 @@ export function paintMenu(ctx, G, W, H) {
     W / 2, H - 24, { size: 14, weight: 700, tint: '#aebadd', align: 'center' });
 }
 
-// ---- results / podium -----------------------------------------------------------
+// ---- results / podium ----
 export function paintResults(ctx, G, W, H) {
   const backdrop = ctx.createLinearGradient(0, 0, 0, H);
   backdrop.addColorStop(0, 'rgba(8,10,28,0.82)');

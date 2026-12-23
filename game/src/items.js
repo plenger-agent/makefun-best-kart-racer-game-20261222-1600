@@ -1,8 +1,5 @@
-// items.js — twelve pickups, the roulette that deals them, and everything
-// they leave lying on the road. Draw odds lean on race position: the
-// leader mostly pulls defence, the tail of the field pulls comebacks.
-// Every item works in rival hands too — including the Groove Magnet,
-// which drags its holder onto the nearest glowing line.
+// items.js — twelve pickups and their roulette; odds lean on race
+// position, and every item works in rival hands too.
 
 import { clampTo, foldAngle } from './tracks.js';
 import { emitSparks } from './racers.js';

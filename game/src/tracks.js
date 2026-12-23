@@ -1,16 +1,6 @@
-// tracks.js — circuit definitions plus the spline toolkit shared by the
-// physics, the rival brains, the minimap and the painter.
-//
-// Each circuit starts life as a ring of hand-placed control points. We
-// run a closed Catmull-Rom spline through them, then resample the curve
-// at even arc-length intervals, recording position, heading and a signed
-// curvature estimate at every step. Everything downstream reads those
-// samples, so the road the player sees is exactly the road the AI plans
-// on.
-//
-//   Mango Coast       — bright beach sweepers, palms and parasols
-//   Neon Night Market — lantern alleys after dark, signage everywhere
-//   Volcano Sunset    — a caldera-rim road over cooling lava
+// tracks.js — circuit definitions and the spline toolkit: control
+// points become evenly resampled samples everyone downstream reads.
+// Mango Coast, Neon Night Market, Volcano Sunset.
 
 export const FULL_TURN = Math.PI * 2;
 

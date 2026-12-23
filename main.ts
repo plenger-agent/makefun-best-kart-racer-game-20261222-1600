@@ -1,16 +1,10 @@
-// DRIFTLINE GP — hand-in program for the make.fun kart bounty (Node 22+).
-//
-// The playable thing is the static site in game/: three circuits, eight
-// karts, twelve items, a three-race cup, and one signature rule — holding
-// a drift paints a glowing groove onto the tarmac that stays live for
-// about six seconds, and whoever rides that line (painter or thief) gets
-// boosted along it. Open game/index.html, or serve the folder locally
-// with `node serve.ts`.
-//
-// This file only delivers the entry: it validates the caps the grader
-// enforces, copies game/ and screenshots/ into the output directory
-// (/output, or MAKEFUN_OUTPUT_DIR when running elsewhere), and writes
-// dossier.json using the vendored make.fun helper.
+// DRIFTLINE GP — hand-in program (Node 22+). The game is the static
+// site in game/: 3 circuits, 8 karts, 12 items, a 3-race cup, and one
+// signature rule — drifting paints a glowing groove that boosts
+// whoever rides it, painter or thief. Festival layer on top: 14
+// badges, rival chatter, circuit air, bunting, best-lap ghost (G).
+// This file validates the grader caps, copies game/ + screenshots/
+// to the output dir, and writes dossier.json via the vendored helper.
 
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -59,6 +53,14 @@ function auditEntry(): string[] {
     : [];
   if (shots.length === 0) faults.push('screenshots/ is empty');
   if (shots.length > LIMITS.screenshots.max) faults.push(`screenshots/ holds ${shots.length} files (cap ${LIMITS.screenshots.max})`);
+  // The entry promises exactly four staged scenes (cover, grid,
+  // chaos, podium); a missing one means the dossier undersells it.
+  const expectedShots = ['1-cover.jpg', '2-grid.jpg', '3-chaos.jpg', '4-podium.jpg'];
+  for (const name of expectedShots) {
+    if (!shots.includes(name)) {
+      faults.push(`screenshots/${name} is missing (expected cover/grid/chaos/podium)`);
+    }
+  }
   for (const name of shots) {
     const full = join(shotRoot, name);
     const size = lstatSync(full).size;
@@ -84,6 +86,7 @@ if (faults.length > 0) {
     writeFileSync(join(destination, 'dossier.json'), buildDossier(destination, LIMITS));
     console.log('DRIFTLINE GP delivered — game/, screenshots/ and dossier.json are in', destination);
     console.log('3 tracks · 8 karts · 12 items · 3-race cup · every drift paints a stealable groove');
+    console.log('festival layer: 14 badges · rival chatter · circuit air · best-lap ghost (G)');
   } catch (err) {
     if (!(err instanceof DossierError)) throw err;
     console.error(`main.ts: dossier.json not written: ${err.message}`);

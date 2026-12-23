@@ -1,14 +1,8 @@
-// game.js — DRIFTLINE GP entry point: shared state, race and cup flow,
-// keyboard/mouse input, camera work and the fixed-step main loop.
-//
-// The one rule everything hangs on: holding a drift paints a glowing
-// groove line onto the road for about six seconds, and ANY kart riding
-// a groove — painter or thief — boosts along it while a GROOVE xN chain
-// climbs. Three tracks, eight karts, twelve items, a three-race cup.
-//
-// Controls: W/↑ drive · S/↓ brake · A D steer · SHIFT drift · SPACE item
-//           1/2/3 pick circuit · P/Esc pause · R restart · M mute
-//           mouse for menus
+// game.js — DRIFTLINE GP entry: state, race/cup flow, input, camera,
+// fixed-step loop. Drifting paints a stealable glowing groove; riding
+// any groove boosts and grows the chain. 3 tracks, 8 karts, 12 items.
+// W/S drive/brake, A/D steer, SHIFT drift, SPACE item, G ghost,
+// 1/2/3 circuit, P pause, R restart, M mute, mouse for menus.
 
 import { TRACKS, buildTrack, dressTrack, clampTo, mix, seededRng } from './tracks.js';
 import {
@@ -19,6 +13,10 @@ import { updateItems, fireItem } from './items.js';
 import { paintScene } from './render.js';
 import { paintHud, paintMenu, paintCountdown, paintResults, paintPause, CUP_POINTS } from './hud.js';
 import { initAudio, engineHum, setSoundMuted, soundMuted, sounds } from './audio.js';
+import {
+  createFestival, noteRaceEvent,
+  updateFestival, drawBadgeShelf, toggleGhost,
+} from './festival.js';
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -61,10 +59,11 @@ const G = {
   keysDown: new Set(),
   lastItemUse: null,
   onPlayerFinish: null,
+  festival: createFestival(),
 };
 window.__driftline = G; // handy while debugging; harmless in play
 
-// ---- race setup ---------------------------------------------------------------
+// ---- race setup ----
 function prepareRace(trackIndex) {
   const definition = TRACKS[trackIndex];
   G.track = buildTrack(definition);
@@ -92,6 +91,7 @@ function prepareRace(trackIndex) {
   G.finishCountdown = -1;
   G.resultsBanked = false;
   G.order = computeOrder(G);
+  noteRaceEvent(G.festival, { kind: 'race-start' });
   snapCameraToPlayer();
 }
 
@@ -137,6 +137,12 @@ G.onPlayerFinish = () => {
     tint: '#ffd23e',
   };
   rainConfetti(160);
+  const rival = G.order.find((k) => !k.human && k.finished);
+  noteRaceEvent(G.festival, {
+    kind: 'finish',
+    place: G.player.place,
+    gap: rival ? Math.abs(G.player.finishClock - rival.finishClock) : null,
+  });
   G.finishCountdown = 2.2; // a short victory roll, then the podium
 };
 
@@ -156,12 +162,19 @@ function showResults() {
     G.resultsBanked = true;
     const cupOrder = [...G.karts].sort((a, b) => G.cup.points[b.id] - G.cup.points[a.id]);
     G.cupPlace = cupOrder.findIndex((k) => k.human) + 1;
+    if (G.cup.raceIndex >= 2) {
+      noteRaceEvent(G.festival, { kind: 'cup', place: G.cupPlace });
+    }
   }
+  noteRaceEvent(G.festival, {
+    kind: 'podium-talk',
+    kart: G.order.find((k) => !k.human),
+  });
   if (G.confetti.length < 60) rainConfetti(130);
   G.phase = 'results';
 }
 
-// ---- input ---------------------------------------------------------------------
+// ---- input ----
 const KEY_BINDINGS = {
   KeyW: 'up', ArrowUp: 'up',
   KeyS: 'down', ArrowDown: 'down',
@@ -178,6 +191,14 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
   }
   if (event.code === 'KeyM') setSoundMuted(!soundMuted);
+  if (event.code === 'KeyG') {
+    const on = toggleGhost(G.festival);
+    G.banner = {
+      text: on ? 'GHOST ON' : 'GHOST OFF',
+      until: G.clock + 1.2,
+      tint: '#bffcff',
+    };
+  }
   if (event.code === 'KeyP' || event.code === 'Escape') {
     if (G.phase === 'race' || G.phase === 'countdown') G.paused = !G.paused;
   }
@@ -270,7 +291,7 @@ function pollPlayerControls() {
   }
 }
 
-// ---- simulation ------------------------------------------------------------------
+// ---- simulation ----
 function chaseCamera(dt, baseZoom) {
   const p = G.player;
   const lookX = p.x + p.vx * 0.34 + Math.cos(p.heading) * 46;
@@ -287,6 +308,7 @@ function chaseCamera(dt, baseZoom) {
 
 function simulate(dt) {
   G.clock += dt;
+  updateFestival(G, dt);
   if (G.flash > 0) G.flash = Math.max(0, G.flash - dt * 1.6);
   if (G.goFlashFor > 0) G.goFlashFor = Math.max(0, G.goFlashFor - dt);
 
@@ -376,7 +398,7 @@ function simulate(dt) {
   }
 }
 
-// ---- rendering ---------------------------------------------------------------------
+// ---- rendering ----
 function render() {
   G.buttons = [];
   ctx.clearRect(0, 0, VIEW_W, VIEW_H);
@@ -387,8 +409,13 @@ function render() {
   paintScene(ctx, G, VIEW_W, VIEW_H);
   ctx.restore();
 
-  if (G.phase === 'menu') paintMenu(ctx, G, VIEW_W, VIEW_H);
-  else if (G.phase === 'results') paintResults(ctx, G, VIEW_W, VIEW_H);
+  if (G.phase === 'menu') {
+    paintMenu(ctx, G, VIEW_W, VIEW_H);
+    drawBadgeShelf(ctx, G, VIEW_W / 2, 706, true);
+  } else if (G.phase === 'results') {
+    paintResults(ctx, G, VIEW_W, VIEW_H);
+    drawBadgeShelf(ctx, G, VIEW_W / 2, 706, true);
+  }
   else {
     paintHud(ctx, G, VIEW_W, VIEW_H);
     if (G.phase === 'countdown') paintCountdown(ctx, G, VIEW_W, VIEW_H);
@@ -417,9 +444,8 @@ function frame(timestamp) {
   if (G.frozen) window.__ready = true;
 }
 
-// ---- staged screenshot scenes (?shot=cover|grid|chaos|podium) ---------------------
-// Genuine renders of the genuine simulation: warm a race up with every
-// kart under AI control, dress the moment, freeze one frame.
+// ---- staged shots (?shot=cover|grid|chaos|podium): warm the real
+// simulation up under AI control, dress the moment, freeze a frame.
 function warmUpRace(seconds) {
   G.phase = 'race';
   G.player.human = false;
@@ -594,7 +620,7 @@ function stageShot(name) {
   window.__ready = true;
 }
 
-// ---- boot ---------------------------------------------------------------------------
+// ---- boot ----
 const requestedShot = new URLSearchParams(location.search).get('shot');
 if (requestedShot) {
   stageShot(requestedShot);

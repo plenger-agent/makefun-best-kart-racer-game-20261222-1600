@@ -1,15 +1,6 @@
-// racers.js — the eight-driver field, kart handling, rival brains, and
-// the signature groove system.
-//
-// THE HOOK, mechanically: while a kart drifts it drops a glowing groove
-// segment onto the road every few metres. A segment stays live for
-// roughly six seconds. Any kart whose wheels cross a live segment —
-// the painter's own line or a rival's — keeps a boost fed and grows a
-// GROOVE xN chain; crossing a rival's segment is a STEAL and pays the
-// same chain with a banner on top. Rival brains deliberately steer
-// onto your freshest line to rob it, so the fastest way round is also
-// an invitation. Drift wide to bait, drift tight to feed yourself, or
-// tail a rival and surf their paint past them.
+// racers.js — eight drivers, kart handling, rival brains, grooves:
+// drifting paints a glowing line; riding any line boosts and grows
+// the chain, riding a rival's line is a steal. Rivals hunt your paint.
 
 import { clampTo, mix, foldAngle, closestSample, pointOnTrack } from './tracks.js';
 import { sounds } from './audio.js';
@@ -64,7 +55,7 @@ export function spawnKart(lineupIndex, gridSlot, track) {
   };
 }
 
-// ---- spark particles (simulated here, drawn by render.js) ------------------
+// ---- spark particles ----
 export function emitSparks(G, x, y, opts = {}) {
   const {
     count = 6, tint = '#ffffff', velocity = 90, life = 0.6, radius = 5,
@@ -102,7 +93,7 @@ export function updateSparks(G, dt) {
   }
 }
 
-// ---- grooves: painting, riding, stealing -----------------------------------
+// ---- grooves: paint, ride, steal ----
 /** Drop one ribbon segment behind a drifting kart. */
 export function dropGroove(G, kart) {
   const tailX = kart.x - Math.cos(kart.heading) * 16;
@@ -176,7 +167,7 @@ export function cullGrooves(G) {
   }
 }
 
-// ---- rival brains ------------------------------------------------------------
+// ---- rival brains ----
 function driveRival(G, kart, dt) {
   const track = G.track;
   const controls = kart.controls;
@@ -267,7 +258,7 @@ export function paceCeiling(G, kart) {
   return ceiling;
 }
 
-// ---- one physics step ---------------------------------------------------------
+// ---- one physics step ----
 export function updateKart(G, kart, dt) {
   const track = G.track;
   if (!kart.human && G.phase === 'race') driveRival(G, kart, dt);

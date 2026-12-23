@@ -1,11 +1,8 @@
-// render.js — all of the artwork is procedural canvas drawing: themed
-// ground with a checker mow, a kerbed ribbon of road, scattered props
-// with soft shadows, the glowing groove ribbons, item boxes, traps and
-// big readable karts complete with drivers, spoilers and boost flames.
-// The camera rides close behind the player so the pack fills the frame
-// and the groove line reads at thumbnail size.
+// render.js — procedural canvas art: ground, road, props, grooves,
+// item boxes, traps, big karts; camera close behind the player.
 
 import { clampTo, FULL_TURN } from './tracks.js';
+import { drawFestivalLayer } from './festival.js';
 
 export function roundedRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -839,6 +836,7 @@ export function paintScene(ctx, G, W, H) {
     ctx.stroke();
   }
   ctx.restore();
+  drawFestivalLayer(ctx, G, W, H);
 
   // Screen-space grade per circuit, then a vignette and lightning flash.
   const grade = ctx.createLinearGradient(0, 0, 0, H);
